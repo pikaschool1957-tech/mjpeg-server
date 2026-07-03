@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="he">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Retro DOS Snake Game</title>
+    <style>
+        body {
+            background-color: #111;
+            color: #00ff00;
+            font-family: 'Courier New', Courier, monospace;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        h1 {
+            margin-bottom: 10px;
+            text-shadow: 0 0 5px #00ff00;
+        }
+
+        #game-container {
+            position: relative;
+            border: 4px solid #00ff00;
+            box-shadow: 0 0 15px rgba(0, 255, 0, 0.5);
+        }
+
+        canvas {
+            background-color: #000;
+            display: block;
+        }
+
+        #stats-panel {
+            margin-top: 15px;
+            font-size: 18px;
+            text-align: center;
+            width: 400px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .server-status {
+            color: #ffaa00;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>C:\GAMES\SNAKE.EXE</h1>
+    
+    <div id="game-container">
+        <canvas id="gameCanvas" width="400" height="400"></canvas>
+    </div>
+
+    <div id="stats-panel">
+        <div>SCORE: <span id="score">0</span></div>
+        <div class="server-status" id="serverFrame">SERVER FRAME: N/A</div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+
+        const gridSize = 20;
+        const tileCount = canvas.width / gridSize;
+
+        let snake = [{ x: 10, y: 10 }];
+        let food = { x: 5, y: 5 };
+        let dx = 1;
+        let dy = 0;
+        let score = 0;
+        let gameInterval;
+
+        // הפעלת המשחק
+        function startGame() {
+            placeFood();
+            gameInterval = setInterval(updateGame, 100);
+            // בדיקת סטטוס השרת בלופ קבוע
+            setInterval(fetchServerStatus, 500);
+        }
+
+        // עדכון מצב המשחק (פריים)
+        function updateGame() {
+            // תנועת הראש
+            const head = { x: snake[0].x + dx, y: snake[0].y + dy };
+
+            // בדיקת התנגשות בקירות (עובר לצד השני - סגנון רטרו)
+            if (head.x < 0) head.x = tileCount - 1;
+            if (head.x >= tileCount) head.x = 0;
+            if (head.y < 0) head.y = tileCount - 1;
+            if (head.y >= tileCount) head.y = 0;
+
+            // בדיקת התנגשות בעצמו
+            for (let i = 0; i < snake.length; i++) {
+                if (snake[i].x === head.x && snake[i].y === head.y) {
+                    resetGame();
+                    return;
+                }
+            }
+
+            // הוספת הראש החדש
+            snake.unshift(head);
+
+            // בדיקה אם אכל את האוכל
+            if (head.x === food.x && head.y === food.y) {
+                score += 10;
+                document.getElementById("score").innerText = score;
+                placeFood();
+            } else {
+                // הסרת הזנב אם לא אכל
+                snake.pop();
+            }
+
+            draw();
+        }
+
+        // ציור על המסך
+        function draw() {
+            // ניקוי מסך
+            ctx.fillStyle = "#000";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // ציור הנחש (ירוק זוהר)
+            ctx.fillStyle = "#00ff00";
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = "#00ff00";
+            for (let i = 0; i < snake.length; i++) {
+                ctx.fillRect(snake[i].x * gridSize, snake[i].y * gridSize, gridSize - 2, gridSize - 2);
+            }
+
+            // ציור האוכל (אדום רטרו)
+            ctx.fillStyle = "#ff0000";
+            ctx.shadowColor = "#ff0000";
+            ctx.fillRect(food.x * gridSize, food.y * gridSize, gridSize - 2, gridSize - 2);
+            
+            // איפוס אפקט הזוהר לטקסטים אחרים
+            ctx.shadowBlur = 0;
+        }
+
+        // מיקום אוכל אקראי
+        function placeFood() {
+            food.x = Math.floor(Math.random() * tileCount);
+            food.y = Math.floor(Math.random() * tileCount);
+        }
+
+        // איפוס משחק במקרה של פסילה
+        function resetGame() {
+            alert("GAME OVER! SCORE: " + score);
+            snake = [{ x: 10, y: 10 }];
+            dx = 1;
+            dy = 0;
+            score = 0;
+            document.getElementById("score").innerText = score;
+            placeFood();
+        }
+
+        // האזנה למקשים (חצים ו-WASD)
+        window.addEventListener("keydown", e => {
+            switch (e.key) {
+                case "ArrowUp":
+                case "w":
+                case "W":
+                    if (dy === 0) { dx = 0; dy = -1; }
+                    break;
+                case "ArrowDown":
+                case "s":
+                case "S":
+                    if (dy === 0) { dx = 0; dy = 1; }
+                    break;
+                case "ArrowLeft":
+                case "a":
+                case "A":
+                    if (dx === 0) { dx = -1; dy = 0; }
+                    break;
+                case "ArrowRight":
+                case "d":
+                case "D":
+                    if (dx === 0) { dx = 1; dy = 0; }
+                    break;
+            }
+        });
+
+        // פונקציה אופציונלית: טעינת נתונים משרת ה-C# שלך במידה והוא רץ ברקע
+        async function fetchServerStatus() {
+            try {
+                const response = await fetch('/status');
+                if (response.ok) {
+                    const data = await response.json();
+                    document.getElementById("serverFrame").innerText = `SERVER FRAME: ${data.currentFrame}/${data.totalFrames}`;
+                }
+            } catch (err) {
+                // השרת לא זמין (למשל כשזה רץ סטטית ב-GitHub Pages) - נשאר N/A בשקט
+            }
+        }
+
+        // התחלת המשחק עם טעינת הדף
+        startGame();
+    </script>
+</body>
+</html>
